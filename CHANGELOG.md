@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - Unreleased
+
+### Added
+
+- Games in any storage that our remoteStorage.js build supports, or in the browser
+- Links to send moves to the opponent
+- Moves that arrive by themselves, with remoteStorage or Solid
+- Playing as Black, playing both sides, and resigning
+
+### Changed
+
+- The build uses esbuild, as webpack 4 fails on current Node.js versions
+
+### Removed
+
+- Solid-only login, games as RDF, invitations through the inbox
+- Real-time games and the CLI, which depended on those
+
 ## [0.2.1] - 2019-03-24
 
 ### Added 
