@@ -13,13 +13,19 @@ What is specific to this app. The rules that all our forks share are in
 
 ## Code
 
-`lib/game.js` (the rules, and what a link may change) and `lib/storage.js` (the
-remoteStorage.js data module, `/chess/games/<id>`) are the same as `src/game.js`
-and `src/storage.js` in [pondersource/chess](https://github.com/pondersource/chess).
+`lib/game.js` (the rules, and what a link may change), `lib/storage.js` (the
+remoteStorage.js data module, `/chess/games/<id>`) and `lib/live.js` (moves that
+arrive by themselves) are the same as the files in `src/` of
+[pondersource/chess](https://github.com/pondersource/chess).
 Change both. `web-app/index.js` is the page, `lib/chessboard.js` the board.
 
 There is no Atomic version of this app: the one of pondersource/chess has the
 same games.
+
+The vendored `remotestoragejs` is a build of
+[pondersource/remotestorage.js#18](https://github.com/pondersource/remotestorage.js/pull/18)
+(commit 33370fc, `npm run build:all`): our all-backends build plus reading each
+other's shared documents. Replace it with a release once that is merged.
 
 ## Checks
 

@@ -90,11 +90,15 @@
             <p id="opponent">Opponent: <span id="opponent-name"></span></p>
           </div>
           <div id="share" class="form-group hidden">
-            <label for="share-url">Send this link to your opponent</label>
+            <label id="share-label" for="share-url">Send this link to your opponent</label>
             <div class="input-group">
               <input type="text" class="form-control rounded-0" id="share-url" readonly>
               <div class="input-group-append"><button id="copy-btn" type="button" class="btn btn-dark">Copy</button></div>
             </div>
+          </div>
+          <div id="live" class="form-group hidden">
+            <p>Moves that arrive by themselves: <span id="live-text"></span></p>
+            <button id="live-btn" type="button" class="btn btn-dark"></button>
           </div>
           <button id="stop-playing" type="button" class="btn btn-dark">Stop</button>
           <button id="resign-btn" type="button" class="btn btn-dark">Resign</button>
@@ -106,7 +110,7 @@
           <h3>How it works</h3>
           <p>
             Your games are in your own storage, such as a Solid pod, or in this browser until you connect one.
-            There is no chess server: you and your opponent send each other a link after every move.
+            There is no chess server: you and your opponent send each other a link after every move, or read each other's moves from your storages.
           </p>
           <p>
             Solid Chess was made by <a href="https://pieterheyvaert.com">Pieter Heyvaert</a>.

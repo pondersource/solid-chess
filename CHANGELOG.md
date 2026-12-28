@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 - Games in any storage that our remoteStorage.js build supports, or in the browser
 - Links to send moves to the opponent
+- Moves that arrive by themselves, with remoteStorage or Solid
 - Playing as Black, playing both sides, and resigning
 
 ### Changed

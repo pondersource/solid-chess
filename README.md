@@ -12,6 +12,12 @@ server. Your games are in your browser, until you connect a storage:
 remoteStorage, Solid, Dropbox, Google Drive, OneDrive, Linked Web Storage,
 NextGraph or Atomic.
 
+With remoteStorage or Solid you can also turn on "Moves that arrive by
+themselves" in a game. After one link each way, both apps read each other's copy
+of the game from a secret address. Whoever has that address can read the copy,
+and your opponent's storage provider sees your IP address. We tested this with a
+local remoteStorage server, not yet with a real Solid pod.
+
 It saves games in the same place and format as
 [our other chess app](https://github.com/pondersource/chess). With the same
 storage you see the same games in both, and your opponent can use either one.

@@ -7,9 +7,10 @@ import './css/chessboard-0.3.0.min.css'
 import './css/main.css'
 import RemoteStorage from 'remotestoragejs'
 import Widget from 'remotestorage-widget'
+import { liveGames } from '../lib/live.js'
 import { chessModule } from '../lib/storage.js'
 import {
-  canMove, gameLink, newGame, play, position, readLink, receive, resign, status, title, turn
+  canMove, connect, gameLink, newGame, play, position, readLink, receive, resign, status, title, turn
 } from '../lib/game.js'
 
 const possibleThemes = {
@@ -33,6 +34,7 @@ RemoteStorage.Atomic.loadSDK = () => import(new URL('atomic-sdk/index.mjs', docu
 const remoteStorage = new RemoteStorage({ modules: [chessModule] })
 remoteStorage.access.claim('chess', 'rw')
 remoteStorage.caching.enable('/chess/')
+remoteStorage.caching.enable('/public/chess/')
 // Public ids of the Ponder Source apps, no secrets. Each provider has to know
 // the address of this app before its login works.
 remoteStorage.setApiKeys({
@@ -40,7 +42,7 @@ remoteStorage.setApiKeys({
   dropbox: 'gaezgoax9khjilj',
   onedrive: '580dcb92-f05e-4ec9-ac33-48f005b8bd01'
 })
-const games = remoteStorage.chess
+const games = liveGames(remoteStorage, RemoteStorage.openShared)
 
 // Take a game out of the address before a login redirect copies the address.
 const openedWith = location.hash
@@ -77,6 +79,20 @@ function openGame(next) {
   game = next
   showOnly('game')
   drawBoard()
+  watch()
+}
+
+/** Follows the opponents of all games, and the one of the open game closely. */
+async function watch() {
+  games.live.watch((await games.list()).filter(isReadable), game?.id)
+}
+
+function isReadable(entry) {
+  try {
+    return Boolean(position(entry))
+  } catch {
+    return false
+  }
 }
 
 function drawBoard() {
@@ -94,7 +110,7 @@ function drawBoard() {
       } catch {
         return 'snapback'
       }
-      attempt(() => saveMove(before))
+      attempt(() => games.live.exclusive(() => saveMove(before)))
     },
     // After the piece snapped: castling, en passant and promotion.
     onSnapEnd: () => board.position(position(game).fen()),
@@ -112,12 +128,14 @@ async function saveMove(before) {
   try {
     const stored = await games.get(game.id)
     if (stored?.moves !== before.moves || stored.result !== before.result) {
-      before = stored ?? before
       throw new Error('This game changed meanwhile. Look at the board again.')
     }
+    const { moves, result, updatedAt } = game
+    game = { ...stored, moves, result, updatedAt }
     await games.save(game)
   } catch (error) {
-    game = before
+    // It can be saved when only the opponent's copy failed.
+    game = await games.get(game.id) ?? before
     throw error
   } finally {
     board.position(position(game).fen())
@@ -137,10 +155,32 @@ function updateStatus() {
   const ended = game.result !== '*' && !chess.isGameOver()
   const news = Boolean(game.me) && (ended ? resignedByMe : turn(chess) !== game.me)
   $('#share').toggleClass('hidden', !news)
-  $('#share-url').val(news ? gameLink(game, location.origin + location.pathname) : '')
+  $('#share-url').val(news ? gameLink(game, location.origin + location.pathname, games.live.addressOf(game)) : '')
+  $('#share-label').text(games.live.reaches(game)
+    ? 'Your opponent gets this by itself. Send this link only if it does not arrive'
+    : 'Send this link to your opponent')
+  updateLive()
   $('#copy-btn').text('Copy')
 }
 
+function updateLive() {
+  const shown = Boolean(game.me) && (game.live || game.result === '*')
+  $('#live').toggleClass('hidden', !shown)
+  if (!shown) return
+  const { text, turnsOn } = games.live.describe(game)
+  $('#live-text').text(text)
+  $('#live-btn').toggleClass('hidden', turnsOn === undefined).text(turnsOn ? 'Turn on' : 'Turn off')
+}
+
+onClick('live-btn', async () => {
+  const { id, live } = game
+  try {
+    await games.live.exclusive(() => games.live.turn(!live, id))
+  } finally {
+    await refresh()
+    await watch()
+  }
+})
 onClick('copy-btn', async () => {
   $('#share-url').trigger('select')
   const copied = document.execCommand('copy')
@@ -151,11 +191,12 @@ onClick('yes-resign-btn', async () => {
   $('#resign').modal('hide')
   const before = game
   game = resign(game)
-  await saveMove(before)
+  await games.live.exclusive(() => saveMove(before))
 })
 onClick('stop-playing', () => {
   game = undefined
   showOnly('game-options')
+  watch()
 })
 $('.btn-cancel').on('click', () => showOnly('game-options'))
 
@@ -182,15 +223,15 @@ onClick('start-new-game-btn', async () => {
 
 // --- a link from the opponent ---
 
-async function openLink(link) {
+const openLink = link => games.live.exclusive(async () => {
   const message = readLink(link)
   if (!message) throw new Error('This is not a link to a game.')
   const stored = await games.get(message.id)
-  const next = receive(stored, message)
+  const next = connect(receive(stored, message), message)
   if (!stored) next[next.me] = $('#join-name').val().trim() || next[next.me]
   if (next !== stored) await games.save(next)
   openGame(next)
-}
+})
 
 onClick('join-btn', () => showOnly('join-game-options'))
 onClick('join-game-btn', async () => {
@@ -237,18 +278,23 @@ onClick('save-theme-btn', () => {
   $('#theme-selector').modal('hide')
 })
 
+/** Shows what changed in the storage: by another device, or by the opponent. */
+async function refresh() {
+  if (!$('#continue-game-options').hasClass('hidden')) await listGames()
+  const stored = game && await games.get(game.id)
+  // An older one: our own move is still being saved.
+  if (!stored || !game || stored.id !== game.id || stored.updatedAt < game.updatedAt) return
+  const moved = stored.moves !== game.moves
+  game = stored
+  if (moved) board.position(position(game).fen())
+  updateStatus()
+}
+
 // --- start ---
 
 remoteStorage.on('ready', () => {
-  // A move we made on another device, or in another tab or app.
-  games.onChange(() => attempt(async () => {
-    if (!$('#continue-game-options').hasClass('hidden')) await listGames()
-    const stored = game && await games.get(game.id)
-    if (!stored || !game || stored.id !== game.id || stored.updatedAt <= game.updatedAt) return
-    game = stored
-    board.position(position(game).fen())
-    updateStatus()
-  }))
+  games.onChange(() => refresh().then(watch).catch(error => say(error.message)))
+  watch()
   if (openedWith.startsWith('#game=')) attempt(() => openLink(openedWith))
 })
 window.addEventListener('hashchange', () => {

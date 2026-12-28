@@ -68,6 +68,13 @@ test('a custom position, a bad one, and another theme', async ({ page }) => {
   await expect(page.locator('.square-a8 img')).toHaveAttribute('src', 'img/chesspieces/freevector/wQ.png')
 })
 
+async function signUp(request) {
+  const username = 'chess' + randomUUID().replaceAll('-', '')
+  const signup = await request.post(storage + '/signup', { form: { username, password, email: 'chess@example.invalid' } })
+  expect(signup.ok()).toBeTruthy()
+  return username
+}
+
 async function connect(page, username) {
   await page.locator('.rs-box-initial').click()
   await page.locator('button.rs-choose-rs').click()
@@ -79,10 +86,7 @@ async function connect(page, username) {
 }
 
 test('a game in connected storage opens on another device', async ({ browser, request }) => {
-  const username = 'chess' + randomUUID().replaceAll('-', '')
-  const signup = await request.post(storage + '/signup', { form: { username, password, email: 'chess@example.invalid' } })
-  expect(signup.ok()).toBeTruthy()
-
+  const username = await signUp(request)
   const [first, second] = await Promise.all([0, 1].map(async () => (await browser.newContext()).newPage()))
   await first.goto('/')
   await newGame(first, 'White, against someone else')
@@ -96,4 +100,40 @@ test('a game in connected storage opens on another device', async ({ browser, re
   await second.getByRole('button', { name: 'Friday' }).click({ timeout: 30_000 })
   await expect(statusOf(second)).toHaveText('Black to move (your opponent)')
   await expect(second.locator('.square-d4 img')).toBeVisible()
+})
+
+test('moves arrive by themselves between two storages, after one link each way', async ({ browser, request }) => {
+  const [white, black] = await Promise.all([0, 1].map(async () => (await browser.newContext()).newPage()))
+  for (const page of [white, black]) {
+    await page.goto('/')
+    await connect(page, await signUp(request))
+  }
+  await newGame(white, 'White, against someone else')
+  await button(white, 'Turn on').click()
+  await expect(white.locator('#live-text')).toContainText('Send your link once')
+  await drag(white, 'e2', 'e4')
+  await expect(statusOf(white)).toHaveText('Black to move (your opponent)')
+
+  const open = async (page, link) => {
+    await button(page, 'Open a link').click()
+    await page.getByLabel('Link from your opponent').fill(link)
+    await button(page, 'Open').click()
+  }
+  await open(black, await shareLink(white))
+  await expect(black.locator('#live-text')).toContainText('which sees your IP address')
+  await button(black, 'Turn on').click()
+  await drag(black, 'e7', 'e5')
+  await expect(statusOf(black)).toHaveText('White to move (your opponent)')
+  await button(white, 'Stop').click()
+  await open(white, await shareLink(black))
+  for (const page of [white, black]) {
+    await expect(page.locator('#live-text')).toHaveText("On. You both get each other's moves.", { timeout: 30_000 })
+  }
+
+  await drag(white, 'g1', 'f3')
+  await expect(black.locator('.square-f3 img')).toBeVisible({ timeout: 30_000 })
+  await drag(black, 'b8', 'c6')
+  await expect(black.getByLabel('Your opponent gets this by itself')).toBeVisible()
+  await expect(white.locator('.square-c6 img')).toBeVisible({ timeout: 30_000 })
+  await expect(statusOf(white)).toHaveText('White to move (you)')
 })
