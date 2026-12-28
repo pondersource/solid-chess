@@ -22,10 +22,10 @@ Change both. `web-app/index.js` is the page, `lib/chessboard.js` the board.
 There is no Atomic version of this app: the one of pondersource/chess has the
 same games.
 
-The vendored `remotestoragejs` is a build of
-[pondersource/remotestorage.js#18](https://github.com/pondersource/remotestorage.js/pull/18)
-(commit 33370fc, `npm run build:all`): our all-backends build plus reading each
-other's shared documents. Replace it with a release once that is merged.
+The vendored `remotestoragejs` is the all-backends build (`npm run build:all`) of
+the `distribution` branch of
+[pondersource/remotestorage.js](https://github.com/pondersource/remotestorage.js/tree/distribution),
+commit 4c1bd158.
 
 ## Checks
 

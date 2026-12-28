@@ -131,6 +131,16 @@ test('a copy that failed is made later, and never replaces a newer one', async (
   assert.equal(shared.get(white.id).moves, 'e4 e5 Nf3')
 })
 
+test('storage of the opponent that does not answer is mentioned until it does', async () => {
+  const { games, mine, opened, white } = await started()
+  const text = () => games.live.describe(mine.get(white.id)).text
+  opened[0].options.onError(new Error('offline'))
+  assert.match(text(), /does not answer/)
+  opened[0].options.onSuccess()
+  assert.doesNotMatch(text(), /does not answer/)
+  assert.equal(opened.length, 1)
+})
+
 test('turning it off, or deleting the game, removes our copy and stops reading', async () => {
   const { games, mine, shared, opened, white } = await started()
   await games.live.turn(false, white.id)
