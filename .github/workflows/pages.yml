@@ -52,7 +52,9 @@ jobs:
         run: |
           printf '%s\n' 'solid-chess.pondersource.com' > dist/CNAME
           touch dist/.nojekyll
-      - uses: actions/configure-pages@v5
+      # Asks for the Pages site, which a pull request doesn't need.
+      - if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
