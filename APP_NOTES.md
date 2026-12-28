@@ -33,5 +33,7 @@ Use Node.js 22 and `npm ci`.
 
 - `npm test` for the rules
 - `npx playwright install chromium`, then `npm run test:browser` for the page
-  with a local remoteStorage server
+  with a local remoteStorage server. `test/stub.spec.js` replaces rs.js with
+  [test/rs-stub](test/rs-stub/README.md); `test/web.spec.js` uses the real one.
+  `npx playwright test stub.spec` runs only the first
 - `npm run build`
